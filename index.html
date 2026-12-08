@@ -4,6 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Şarj Takip</title>
+<link rel="icon" type="image/png" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1b2a6b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Şarj Takip">
 <style>
   :root{
     --bg:#0f1220;--panel:#181c30;--panel2:#20253d;--text:#e8ebf7;--muted:#8a91b0;
@@ -58,7 +64,7 @@
 </head>
 <body>
 <header>
-  <h1>🔋 Şarj Takip</h1>
+  <h1><img src="icons/icon-192.png" alt="" style="width:30px;height:30px;border-radius:8px"> Şarj Takip</h1>
   <div class="hbtns">
     <button id="btnHome" class="hidden" title="Ana ekran">🏠</button>
     <button id="btnTheme" title="Tema">🌓</button>
@@ -384,6 +390,11 @@ function startViewer(r){
     ctx.lineTo(x(Date.now()),y(h[h.length-1][1]));ctx.stroke();
   }
   setInterval(render,10000);
+}
+
+/* ---------- Uygulama olarak yükleme (PWA) ---------- */
+if('serviceWorker' in navigator && location.protocol==='https:'){
+  navigator.serviceWorker.register('sw.js').catch(e=>console.warn('SW:',e));
 }
 
 /* ---------- Otomatik devam ---------- */
