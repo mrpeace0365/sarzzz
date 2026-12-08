@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Şarj Takip</title>
+<style>
+  :root{
+    --bg:#0f1220;--panel:#181c30;--panel2:#20253d;--text:#e8ebf7;--muted:#8a91b0;
+    --accent:#4f8cff;--ok:#2ecc71;--warn:#f5a623;--bad:#ff4d5e;--border:#2a3050;
+  }
+  body.light{
+    --bg:#f2f4fa;--panel:#ffffff;--panel2:#eef1f8;--text:#1b2033;--muted:#6b7290;
+    --accent:#2f6fec;--border:#dde2ef;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;transition:background .2s,color .2s}
+  header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--border);background:var(--panel)}
+  header h1{font-size:18px;margin:0;display:flex;gap:8px;align-items:center}
+  .hbtns{display:flex;gap:8px}
+  button{font:inherit;cursor:pointer;border:1px solid var(--border);background:var(--panel2);color:var(--text);padding:8px 14px;border-radius:10px}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.big{padding:18px 20px;font-size:17px;width:100%;border-radius:14px}
+  main{max-width:900px;margin:0 auto;padding:20px}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:20px;margin-bottom:16px}
+  .muted{color:var(--muted);font-size:14px}
+  input,select{font:inherit;background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:10px 12px;width:100%}
+  label{display:block;font-size:13px;color:var(--muted);margin:12px 0 6px}
+  .row{display:flex;gap:10px;align-items:center}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+  .hidden{display:none!important}
+  .roomcode{font-family:ui-monospace,Consolas,monospace;font-size:22px;letter-spacing:3px;font-weight:700}
+
+  /* Pil göstergesi */
+  .battery{position:relative;width:180px;height:84px;border:5px solid var(--text);border-radius:14px;padding:5px;margin:10px auto}
+  .battery::after{content:"";position:absolute;right:-16px;top:24px;width:9px;height:26px;background:var(--text);border-radius:0 6px 6px 0}
+  .fill{height:100%;border-radius:7px;background:var(--ok);transition:width .6s,background .6s}
+  .bolt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:34px;filter:drop-shadow(0 0 4px #000a)}
+  .pct{font-size:52px;font-weight:800;text-align:center;line-height:1}
+  .status{text-align:center;margin-top:6px;font-size:15px}
+  .devices{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px}
+  .dev h3{margin:0 0 4px;font-size:16px;display:flex;justify-content:space-between;align-items:center}
+  .dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:6px}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+  .stat{background:var(--panel2);border-radius:10px;padding:8px 10px}
+  .stat b{display:block;font-size:15px}
+  .stat span{font-size:12px;color:var(--muted)}
+  canvas{width:100%;height:70px;margin-top:12px;background:var(--panel2);border-radius:10px}
+  .x{background:none;border:none;color:var(--muted);padding:2px 6px;font-size:16px}
+  .warnbox{background:#f5a62322;border:1px solid var(--warn);border-radius:12px;padding:12px;font-size:14px;margin-top:12px}
+  .toggle{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border)}
+  .toggle:last-child{border-bottom:none}
+  .toggle input{width:auto}
+  #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--accent);padding:12px 18px;border-radius:12px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:9}
+  #toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <h1>🔋 Şarj Takip</h1>
+  <div class="hbtns">
+    <button id="btnHome" class="hidden" title="Ana ekran">🏠</button>
+    <button id="btnTheme" title="Tema">🌓</button>
+  </div>
+</header>
+
+<main>
+  <!-- BAŞLANGIÇ -->
+  <section id="scrStart">
+    <div class="card">
+      <h2 style="margin-top:0">Bu cihaz ne olacak?</h2>
+      <p class="muted">Telefonda <b>Gönderici</b>, bilgisayarda <b>İzleyici</b> modunu seç. İki cihazda da aynı oda kodunu kullan.</p>
+      <label>Oda kodu</label>
+      <div class="row">
+        <input id="inRoom" maxlength="16" style="text-transform:uppercase" class="roomcode">
+        <button id="btnNewRoom" title="Yeni kod üret">🎲</button>
+      </div>
+      <label>Cihaz adı (gönderici için)</label>
+      <input id="inName" placeholder="Örn: Barış'ın telefonu">
+      <div class="grid2">
+        <button class="big primary" id="btnSender">📱 Telefon<br><small>Şarjı gönder</small></button>
+        <button class="big" id="btnViewer">🖥️ Bilgisayar<br><small>Şarjı izle</small></button>
+      </div>
+      <div id="cfgWarn" class="warnbox hidden">⚠️ Firebase ayarları girilmemiş. Dosyanın içindeki <b>firebaseConfig</b> bölümünü kendi projenin bilgileriyle doldur.</div>
+    </div>
+  </section>
+
+  <!-- GÖNDERİCİ -->
+  <section id="scrSender" class="hidden">
+    <div class="card" style="text-align:center">
+      <div class="muted">Oda: <span class="roomcode" id="sRoom"></span></div>
+      <div class="battery"><div class="fill" id="sFill"></div><div class="bolt" id="sBolt"></div></div>
+      <div class="pct" id="sPct">--%</div>
+      <div class="status" id="sStatus">Başlatılıyor…</div>
+      <div class="muted" id="sLast" style="margin-top:8px"></div>
+    </div>
+    <div class="card">
+      <div class="toggle"><span>📴 Ekranı açık tut (önerilir)</span><input type="checkbox" id="chkWake" checked></div>
+      <div class="toggle"><span>⏱️ Gönderim aralığı</span>
+        <select id="selInterval" style="width:auto"><option value="15">15 sn</option><option value="30" selected>30 sn</option><option value="60">1 dk</option><option value="120">2 dk</option></select>
+      </div>
+      <div id="sWarn" class="warnbox hidden"></div>
+      <p class="muted" style="margin-bottom:0">Bu sekme açık kaldığı sürece şarj bilgisi gönderilir. Telefon ekranı kapanırsa tarayıcı gönderimi durdurabilir.</p>
+    </div>
+  </section>
+
+  <!-- İZLEYİCİ -->
+  <section id="scrViewer" class="hidden">
+    <div class="card row" style="justify-content:space-between;flex-wrap:wrap">
+      <div>Oda: <span class="roomcode" id="vRoom"></span></div>
+      <div class="muted" id="vCount">Bağlanıyor…</div>
+    </div>
+    <div class="devices" id="devList"></div>
+    <div class="card" style="margin-top:16px">
+      <h3 style="margin-top:0">🔔 Uyarılar</h3>
+      <div class="toggle"><span>Düşük şarj uyarısı</span>
+        <span class="row" style="width:auto"><input type="number" id="inLow" min="5" max="50" value="20" style="width:70px">%</span></div>
+      <div class="toggle"><span>Şarj doldu uyarısı</span>
+        <span class="row" style="width:auto"><input type="number" id="inFull" min="50" max="100" value="100" style="width:70px">%</span></div>
+      <div class="toggle"><span>Sesli uyarı</span><input type="checkbox" id="chkSound" checked></div>
+      <div class="toggle"><span>Masaüstü bildirimi</span><input type="checkbox" id="chkNotif"></div>
+      <div class="toggle"><span>Şarj kablosu takılınca / çıkınca haber ver</span><input type="checkbox" id="chkPlug" checked></div>
+    </div>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+/* ============================================================
+   FIREBASE AYARLARI — Kendi projenin bilgileriyle doldur
+   (Firebase Console > Proje ayarları > Web uygulaması)
+   ============================================================ */
+const firebaseConfig = {
+  apiKey: "AIzaSyD_M273j_EYNcKlnAOrctOyR06zq8AbDLc",
+  authDomain: "bbsarzzz.firebaseapp.com",
+  projectId: "bbsarzzz",
+  storageBucket: "bbsarzzz.firebasestorage.app",
+  messagingSenderId: "945512939439",
+  appId: "1:945512939439:web:bba4da862ad03e6751f95a",
+  measurementId: "G-H0B56S593B"
+};
+/* ============================================================ */
+
+const $ = id => document.getElementById(id);
+const LS = {
+  get:(k,d)=>{try{const v=localStorage.getItem('sarj_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},
+  set:(k,v)=>{try{localStorage.setItem('sarj_'+k,JSON.stringify(v))}catch(e){}}
+};
+const OFFLINE_MS = 3*60*1000;
+
+function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),3000)}
+function randCode(){const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<6;i++)s+=c[Math.floor(Math.random()*c.length)];return s}
+function color(p){return p<=20?'var(--bad)':p<=40?'var(--warn)':'var(--ok)'}
+function fmtDur(sec){
+  if(!isFinite(sec)||sec<=0)return '—';
+  const h=Math.floor(sec/3600),m=Math.round((sec%3600)/60);
+  return h?`${h} sa ${m} dk`:`${m} dk`;
+}
+function ago(ms){
+  const s=Math.round((Date.now()-ms)/1000);
+  if(s<10)return 'az önce';if(s<60)return s+' sn önce';
+  if(s<3600)return Math.floor(s/60)+' dk önce';
+  return Math.floor(s/3600)+' sa önce';
+}
+function deviceGuess(){
+  const ua=navigator.userAgent;
+  if(/Android/i.test(ua))return 'Android telefon';
+  if(/iPhone/i.test(ua))return 'iPhone';
+  if(/iPad/i.test(ua))return 'iPad';
+  if(/Windows/i.test(ua))return 'Windows PC';
+  if(/Mac/i.test(ua))return 'Mac';
+  return 'Cihaz';
+}
+
+/* ---------- Tema ---------- */
+if(LS.get('theme','dark')==='light')document.body.classList.add('light');
+$('btnTheme').onclick=()=>{document.body.classList.toggle('light');LS.set('theme',document.body.classList.contains('light')?'light':'dark')};
+
+/* ---------- Firebase ---------- */
+let db=null;
+const cfgOk=!firebaseConfig.apiKey.startsWith('BURAYA');
+if(cfgOk){firebase.initializeApp(firebaseConfig);db=firebase.firestore();}
+else $('cfgWarn').classList.remove('hidden');
+
+/* ---------- Başlangıç ---------- */
+const params=new URLSearchParams(location.search);
+$('inRoom').value=(params.get('oda')||LS.get('room','')||randCode()).toUpperCase();
+$('inName').value=LS.get('name','')||deviceGuess();
+$('btnNewRoom').onclick=()=>{$('inRoom').value=randCode()};
+$('btnHome').onclick=()=>{LS.set('mode',null);location.href=location.pathname};
+
+function room(){return $('inRoom').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'')}
+function go(mode){
+  if(!cfgOk){toast('Önce Firebase ayarlarını gir');return}
+  const r=room(); if(r.length<4){toast('Oda kodu en az 4 karakter olmalı');return}
+  LS.set('room',r);LS.set('name',$('inName').value.trim()||deviceGuess());LS.set('mode',mode);
+  $('scrStart').classList.add('hidden');$('btnHome').classList.remove('hidden');
+  mode==='send'?startSender(r):startViewer(r);
+}
+$('btnSender').onclick=()=>go('send');
+$('btnViewer').onclick=()=>go('view');
+
+/* ============================================================
+   GÖNDERİCİ (telefon)
+   ============================================================ */
+let wakeLock=null;
+async function setWake(on){
+  try{
+    if(on&&'wakeLock' in navigator){wakeLock=await navigator.wakeLock.request('screen');}
+    else if(wakeLock){await wakeLock.release();wakeLock=null;}
+  }catch(e){console.warn(e)}
+}
+async function startSender(r){
+  $('scrSender').classList.remove('hidden');$('sRoom').textContent=r;
+  let devId=LS.get('devId',null); if(!devId){devId='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);LS.set('devId',devId)}
+  const ref=db.collection('sarj_odalari').doc(r).collection('cihazlar').doc(devId);
+  const name=LS.get('name',deviceGuess());
+
+  if(!('getBattery' in navigator)){
+    const w=$('sWarn');w.classList.remove('hidden');
+    w.innerHTML='⚠️ Bu tarayıcı pil bilgisini paylaşmıyor. <b>Android + Chrome</b> (veya Edge, Samsung Internet) kullan. iPhone Safari bu özelliği desteklemez.';
+    $('sStatus').textContent='Desteklenmiyor';return;
+  }
+  if(!window.isSecureContext){
+    const w=$('sWarn');w.classList.remove('hidden');
+    w.innerHTML='⚠️ Pil bilgisi yalnızca <b>https://</b> adreste çalışır. Dosyayı Netlify gibi bir yere yükleyip telefondan o adresle aç.';
+  }
+  const bat=await navigator.getBattery();
+  let lastSent=0;
+  async function send(){
+    const lvl=Math.round(bat.level*100);
+    const d={name,level:lvl,charging:bat.charging,
+      chargingTime:isFinite(bat.chargingTime)?bat.chargingTime:null,
+      dischargingTime:isFinite(bat.dischargingTime)?bat.dischargingTime:null,
+      ua:deviceGuess(),updatedAt:firebase.firestore.FieldValue.serverTimestamp(),clientTime:Date.now()};
+    try{await ref.set(d,{merge:true});lastSent=Date.now();$('sLast').textContent='Son gönderim: '+new Date().toLocaleTimeString('tr-TR');}
+    catch(e){$('sLast').textContent='Gönderim hatası: '+e.message}
+  }
+  function render(){
+    const p=Math.round(bat.level*100);
+    $('sPct').textContent=p+'%';$('sFill').style.width=p+'%';$('sFill').style.background=color(p);
+    $('sBolt').textContent=bat.charging?'⚡':'';
+    $('sStatus').textContent=bat.charging
+      ?('Şarj oluyor'+(isFinite(bat.chargingTime)&&bat.chargingTime>0?' · dolmasına '+fmtDur(bat.chargingTime):''))
+      :('Pilde'+(isFinite(bat.dischargingTime)?' · kalan '+fmtDur(bat.dischargingTime):''));
+  }
+  ['levelchange','chargingchange'].forEach(ev=>bat.addEventListener(ev,()=>{render();send()}));
+  render();send();
+
+  let timer=null;
+  function setTimer(){clearInterval(timer);timer=setInterval(send,parseInt($('selInterval').value)*1000)}
+  $('selInterval').value=LS.get('interval','30');
+  $('selInterval').onchange=()=>{LS.set('interval',$('selInterval').value);setTimer()};
+  setTimer();
+
+  $('chkWake').checked=LS.get('wake',true);
+  $('chkWake').onchange=()=>{LS.set('wake',$('chkWake').checked);setWake($('chkWake').checked)};
+  setWake($('chkWake').checked);
+  document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState==='visible'){send();if($('chkWake').checked)setWake(true)}
+  });
+}
+
+/* ============================================================
+   İZLEYİCİ (bilgisayar)
+   ============================================================ */
+let audioCtx=null;
+function beep(times=2,freq=880){
+  if(!$('chkSound').checked)return;
+  try{
+    audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+    for(let i=0;i<times;i++){
+      const o=audioCtx.createOscillator(),g=audioCtx.createGain(),t=audioCtx.currentTime+i*0.35;
+      o.frequency.value=freq;o.connect(g);g.connect(audioCtx.destination);
+      g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.3,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+0.25);
+      o.start(t);o.stop(t+0.3);
+    }
+  }catch(e){}
+}
+function notify(title,body){
+  toast(title+' — '+body);
+  if($('chkNotif').checked&&'Notification' in window&&Notification.permission==='granted'){
+    try{new Notification(title,{body})}catch(e){}
+  }
+}
+function startViewer(r){
+  $('scrViewer').classList.remove('hidden');$('vRoom').textContent=r;
+  // ayarlar
+  [['inLow','low',20],['inFull','full',100]].forEach(([id,k,d])=>{$(id).value=LS.get(k,d);$(id).onchange=()=>LS.set(k,parseInt($(id).value))});
+  [['chkSound','snd',true],['chkNotif','ntf',false],['chkPlug','plug',true]].forEach(([id,k,d])=>{$(id).checked=LS.get(k,d);$(id).onchange=()=>LS.set(k,$(id).checked)});
+  $('chkNotif').addEventListener('change',async()=>{
+    if($('chkNotif').checked&&'Notification' in window&&Notification.permission!=='granted'){
+      const p=await Notification.requestPermission();if(p!=='granted'){$('chkNotif').checked=false;LS.set('ntf',false);toast('Bildirim izni verilmedi')}
+    }
+  });
+  document.addEventListener('click',()=>{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)()},{once:true});
+
+  const hist=LS.get('hist_'+r,{});        // {devId:[[t,level],...]}
+  const prev={};                          // önceki durum (uyarılar için)
+  let devices={};
+
+  db.collection('sarj_odalari').doc(r).collection('cihazlar').onSnapshot(snap=>{
+    snap.docChanges().forEach(ch=>{
+      const id=ch.doc.id;
+      if(ch.type==='removed'){delete devices[id];return}
+      const d=ch.doc.data();
+      const t=d.updatedAt?d.updatedAt.toMillis():(d.clientTime||Date.now());
+      devices[id]={...d,t};
+      // geçmiş
+      const h=hist[id]||(hist[id]=[]);
+      if(!h.length||h[h.length-1][1]!==d.level||t-h[h.length-1][0]>5*60*1000)h.push([t,d.level]);
+      const cutoff=Date.now()-24*3600*1000;while(h.length&&h[0][0]<cutoff)h.shift();
+      // uyarılar
+      const p=prev[id];
+      if(p){
+        const low=parseInt($('inLow').value),full=parseInt($('inFull').value);
+        if(d.level<=low&&p.level>low&&!d.charging){notify('🔋 Düşük şarj',`${d.name}: %${d.level}`);beep(3,520)}
+        if(d.level>=full&&p.level<full&&d.charging){notify('✅ Şarj doldu',`${d.name}: %${d.level}`);beep(2,990)}
+        if($('chkPlug').checked&&d.charging!==p.charging){notify(d.charging?'⚡ Şarja takıldı':'🔌 Şarjdan çıkarıldı',`${d.name}: %${d.level}`);beep(1,700)}
+      }
+      prev[id]={level:d.level,charging:d.charging};
+    });
+    LS.set('hist_'+r,hist);
+    render();
+  },err=>{$('vCount').textContent='Hata: '+err.message});
+
+  function render(){
+    const ids=Object.keys(devices);
+    $('vCount').textContent=ids.length?`${ids.length} cihaz`:'Henüz cihaz yok — telefonda aynı oda koduyla Gönderici modunu aç';
+    const list=$('devList');
+    // kart yoksa oluştur
+    ids.forEach(id=>{
+      if(!$('c_'+id)){
+        const el=document.createElement('div');el.className='card dev';el.id='c_'+id;
+        el.innerHTML=`<h3><span><span class="dot"></span><span class="nm"></span></span><button class="x" title="Listeden kaldır">✕</button></h3>
+          <div class="muted ua"></div>
+          <div class="battery"><div class="fill"></div><div class="bolt"></div></div>
+          <div class="pct"></div><div class="status"></div>
+          <div class="stats">
+            <div class="stat"><span>Son güncelleme</span><b class="upd"></b></div>
+            <div class="stat"><span class="tl"></span><b class="tv"></b></div>
+          </div>
+          <canvas width="600" height="140"></canvas>
+          <div class="muted" style="font-size:12px;margin-top:4px">Son 24 saat</div>`;
+        el.querySelector('.x').onclick=()=>{
+          if(confirm('Bu cihaz listeden kaldırılsın mı?')){
+            db.collection('sarj_odalari').doc(r).collection('cihazlar').doc(id).delete();
+            delete hist[id];LS.set('hist_'+r,hist);el.remove();
+          }
+        };
+        list.appendChild(el);
+      }
+    });
+    [...list.children].forEach(el=>{if(!devices[el.id.slice(2)])el.remove()});
+    ids.forEach(id=>{
+      const d=devices[id],el=$('c_'+id),off=Date.now()-d.t>OFFLINE_MS;
+      el.querySelector('.nm').textContent=d.name||'Cihaz';
+      el.querySelector('.ua').textContent=d.ua||'';
+      el.querySelector('.dot').style.background=off?'var(--muted)':'var(--ok)';
+      el.querySelector('.dot').title=off?'Çevrimdışı':'Çevrimiçi';
+      const f=el.querySelector('.fill');f.style.width=d.level+'%';f.style.background=color(d.level);
+      el.querySelector('.bolt').textContent=d.charging?'⚡':'';
+      el.querySelector('.pct').textContent='%'+d.level;
+      el.querySelector('.status').textContent=off?'⚪ Çevrimdışı (bağlantı yok)':(d.charging?'Şarj oluyor':'Pilde');
+      el.querySelector('.upd').textContent=ago(d.t);
+      el.querySelector('.tl').textContent=d.charging?'Dolmasına':'Tahmini kalan';
+      el.querySelector('.tv').textContent=d.charging?(d.level>=100?'Dolu':fmtDur(d.chargingTime)):fmtDur(d.dischargingTime);
+      el.style.opacity=off?.6:1;
+      drawChart(el.querySelector('canvas'),hist[id]||[]);
+    });
+  }
+  function drawChart(c,h){
+    const ctx=c.getContext('2d'),W=c.width,H=c.height;ctx.clearRect(0,0,W,H);
+    const cs=getComputedStyle(document.body);
+    ctx.strokeStyle=cs.getPropertyValue('--border');ctx.lineWidth=1;
+    [25,50,75].forEach(v=>{const y=H-v/100*H;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()});
+    if(h.length<2){ctx.fillStyle=cs.getPropertyValue('--muted');ctx.font='22px system-ui';ctx.fillText('Veri birikiyor…',16,H/2+8);return}
+    const t0=Date.now()-24*3600*1000,x=t=>(t-t0)/(24*3600*1000)*W,y=v=>H-6-(v/100)*(H-12);
+    ctx.strokeStyle=cs.getPropertyValue('--accent');ctx.lineWidth=3;ctx.beginPath();
+    h.forEach(([t,v],i)=>i?ctx.lineTo(x(t),y(v)):ctx.moveTo(x(t),y(v)));
+    ctx.lineTo(x(Date.now()),y(h[h.length-1][1]));ctx.stroke();
+  }
+  setInterval(render,10000);
+}
+
+/* ---------- Otomatik devam ---------- */
+const autoMode=params.get('mod')==='izle'?'view':params.get('mod')==='gonder'?'send':LS.get('mode',null);
+if(autoMode&&cfgOk)go(autoMode);
+</script>
+</body>
+</html>
